@@ -32,11 +32,19 @@ interface ScrollJourneyProps {
   children: ReactNode;
 }
 
-const WINDING_ROAD_PATH =
-  'M 432 18 C 432 95, 466 135, 444 215 C 422 295, 462 375, 434 455 C 406 535, 462 605, 430 675 C 406 730, 400 785, 400 845 L 400 982';
+function buildScaledRoadPath(w: number, h: number): string {
+  const sx = (pct: number) => (pct * w).toFixed(1);
+  const sy = (pct: number) => (pct * h).toFixed(1);
+  return [
+    `M ${sx(0.54)} ${sy(0.018)}`,
+    `C ${sx(0.54)} ${sy(0.095)}, ${sx(0.5825)} ${sy(0.135)}, ${sx(0.555)} ${sy(0.215)}`,
+    `C ${sx(0.5275)} ${sy(0.295)}, ${sx(0.5775)} ${sy(0.375)}, ${sx(0.5425)} ${sy(0.455)}`,
+    `C ${sx(0.5075)} ${sy(0.535)}, ${sx(0.5775)} ${sy(0.605)}, ${sx(0.5375)} ${sy(0.675)}`,
+    `C ${sx(0.5075)} ${sy(0.73)}, ${sx(0.5)} ${sy(0.785)}, ${sx(0.5)} ${sy(0.845)}`,
+    `L ${sx(0.5)} ${sy(0.982)}`,
+  ].join(' ');
+}
 
-const VIEWBOX_W = 800;
-const VIEWBOX_H = 1000;
 const VEHICLE_WIDTH = 72;
 const VEHICLE_HEIGHT = 48;
 
@@ -390,15 +398,24 @@ export function ScrollJourney({
   const [routePct, setRoutePct] = useState(0);
   const [isPlayingStory, setIsPlayingStory] = useState(false);
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
+  const [svgSize, setSvgSize] = useState({ width: 1080, height: 2200 });
+  const [trailTotalLen, setTrailTotalLen] = useState(2200);
+
+  const onJumpToCalculatorRef = useRef(onJumpToCalculator);
+  useEffect(() => {
+    onJumpToCalculatorRef.current = onJumpToCalculator;
+  }, [onJumpToCalculator]);
+
+  const scaledRoadPath = buildScaledRoadPath(svgSize.width, svgSize.height);
 
   const toggleFlipCard = (idx: number) => {
     setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
   const metricsRef = useRef({
-    width: 800,
-    height: 1000,
-    totalLength: 1000,
+    width: 1080,
+    height: 2200,
+    totalLength: 2200,
   });
 
   const metricsSignal = useMotionValue(0);
@@ -425,9 +442,12 @@ export function ScrollJourney({
     mass: 0.35,
   });
 
-  const trailPathLength = useTransform(smoothProgress, (p) =>
-    prefersReducedMotion ? 1 : p
-  );
+  const trailDashOffset = useTransform([smoothProgress, metricsSignal], ([p]) => {
+    const progress = prefersReducedMotion
+      ? 1
+      : Math.min(1, Math.max(0, Number(p)));
+    return metricsRef.current.totalLength * (1 - progress);
+  });
   const storyFillScale = useTransform(storyFill, (v) =>
     prefersReducedMotion ? 1 : v
   );
@@ -463,27 +483,29 @@ export function ScrollJourney({
     [prefersReducedMotion]
   );
 
-  // Guided auto-play story tour timer
+  // Guided auto-play story tour: walks chapters 1..4 then lands on the Fare Calculator
   useEffect(() => {
     if (!isPlayingStory || prefersReducedMotion) return;
 
-    const timer = window.setInterval(() => {
-      setActiveChapter((prev) => {
-        if (prev >= JOURNEY_STEPS.length - 1) {
-          setIsPlayingStory(false);
-          return prev;
-        }
-        const next = prev + 1;
+    const timer = window.setTimeout(() => {
+      if (activeChapter < JOURNEY_STEPS.length - 1) {
+        const next = activeChapter + 1;
+        setActiveChapter(next);
         stepRefs.current[next]?.scrollIntoView({
           behavior: 'smooth',
           block: 'start',
         });
-        return next;
-      });
-    }, 3400);
+      } else {
+        setIsPlayingStory(false);
+        onJumpToCalculatorRef.current();
+        window.setTimeout(() => {
+          document.getElementById('pickup-input')?.focus({ preventScroll: true });
+        }, 550);
+      }
+    }, 2800);
 
-    return () => window.clearInterval(timer);
-  }, [isPlayingStory, prefersReducedMotion]);
+    return () => window.clearTimeout(timer);
+  }, [isPlayingStory, activeChapter, prefersReducedMotion]);
 
   useEffect(() => {
     const targets: { el: Element; idx: number }[] = [];
@@ -510,36 +532,45 @@ export function ScrollJourney({
 
   useEffect(() => {
     const container = pathContainerRef.current;
-    const path = roadPathRef.current;
-    if (!container || !path) return;
+    if (!container) return;
 
-    const updateMetrics = () => {
+    const updateSize = () => {
       const rect = container.getBoundingClientRect();
-      metricsRef.current = {
-        width: rect.width || VIEWBOX_W,
-        height: rect.height || VIEWBOX_H,
-        totalLength: path.getTotalLength() || 1000,
-      };
-      metricsSignal.set(metricsSignal.get() + 1);
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      setSvgSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
     };
 
-    updateMetrics();
+    updateSize();
 
-    const observer = new ResizeObserver(updateMetrics);
+    const observer = new ResizeObserver(updateSize);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [metricsSignal]);
+  }, []);
+
+  useEffect(() => {
+    const path = roadPathRef.current;
+    if (!path) return;
+    const totalLength = path.getTotalLength() || 2200;
+    metricsRef.current = {
+      width: svgSize.width,
+      height: svgSize.height,
+      totalLength,
+    };
+    setTrailTotalLen(totalLength);
+    metricsSignal.set(metricsSignal.get() + 1);
+  }, [scaledRoadPath, svgSize.width, svgSize.height, metricsSignal]);
 
   const computePose = (rawProgress: number) => {
     const path = roadPathRef.current;
     const { width, height, totalLength } = metricsRef.current;
-    const scaleX = width / VIEWBOX_W;
-    const scaleY = height / VIEWBOX_H;
 
     if (!path || totalLength <= 0) {
       return {
-        x: 432 * scaleX - VEHICLE_WIDTH / 2,
-        y: 18 * scaleY - VEHICLE_HEIGHT / 2,
+        x: width * 0.54 - VEHICLE_WIDTH / 2,
+        y: height * 0.018 - VEHICLE_HEIGHT / 2,
         rotate: 90,
       };
     }
@@ -550,16 +581,16 @@ export function ScrollJourney({
     const distance = progress * totalLength;
     const point = path.getPointAtLength(distance);
 
-    const prevPoint = path.getPointAtLength(Math.max(0, distance - 2));
-    const nextPoint = path.getPointAtLength(Math.min(totalLength, distance + 2));
+    const prevPoint = path.getPointAtLength(Math.max(0, distance - 4));
+    const nextPoint = path.getPointAtLength(Math.min(totalLength, distance + 4));
 
-    const dx = (nextPoint.x - prevPoint.x) * scaleX;
-    const dy = (nextPoint.y - prevPoint.y) * scaleY;
+    const dx = nextPoint.x - prevPoint.x;
+    const dy = nextPoint.y - prevPoint.y;
     const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
 
     return {
-      x: point.x * scaleX - VEHICLE_WIDTH / 2,
-      y: point.y * scaleY - VEHICLE_HEIGHT / 2,
+      x: point.x - VEHICLE_WIDTH / 2,
+      y: point.y - VEHICLE_HEIGHT / 2,
       rotate: Number.isFinite(angleDeg) ? angleDeg : 90,
     };
   };
@@ -618,29 +649,27 @@ export function ScrollJourney({
           className="pointer-events-none absolute inset-0 z-0"
         >
           <svg
-            viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
-            preserveAspectRatio="none"
+            viewBox={`0 0 ${svgSize.width} ${svgSize.height}`}
             className="h-full w-full"
             fill="none"
           >
             <path
               ref={roadPathRef}
-              d={WINDING_ROAD_PATH}
+              d={scaledRoadPath}
               stroke="var(--text-primary)"
               strokeOpacity="0.22"
               strokeWidth="2.5"
               strokeDasharray="6 8"
               strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
             />
             <motion.path
-              d={WINDING_ROAD_PATH}
+              d={scaledRoadPath}
               stroke="#F6B51E"
-              strokeOpacity="0.92"
-              strokeWidth="3.5"
+              strokeOpacity="0.95"
+              strokeWidth="4.5"
               strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              style={{ pathLength: trailPathLength }}
+              strokeDasharray={trailTotalLen}
+              style={{ strokeDashoffset: trailDashOffset }}
             />
           </svg>
 
