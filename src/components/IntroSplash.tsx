@@ -145,6 +145,14 @@ export function IntroSplash() {
           </span>
         </span>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setDone(true)}
+        className="absolute bottom-5 right-5 sm:bottom-7 sm:right-7 rounded-full border border-[#14161B]/20 bg-white/90 px-3.5 py-1.5 text-[11px] font-bold tracking-wider uppercase text-[#14161B] shadow-sm hover:bg-white transition-colors"
+      >
+        Skip intro
+      </button>
     </div>
   );
 }

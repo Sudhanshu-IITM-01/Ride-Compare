@@ -16,6 +16,7 @@ import {
   useReducedMotion,
 } from 'framer-motion';
 import {
+  ArrowDown,
   BatteryFull,
   Bike,
   Car,
@@ -1454,6 +1455,22 @@ export function InteractiveHero({
           </div>
         </div>
       </div>
+
+      {/* Subtle bottom SCROLL cue inviting into Story Mode */}
+      <a
+        href="#how-it-works"
+        onClick={(e) => e.stopPropagation()}
+        className="pointer-events-auto absolute bottom-2.5 left-1/2 z-10 hidden -translate-x-1/2 sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-[10px] font-bold tracking-[0.2em] text-[var(--text-secondary)] shadow-sm hover:border-[#F6B51E] hover:text-[var(--text-primary)] transition-colors"
+      >
+        <span>SCROLL</span>
+        <motion.span
+          animate={prefersReducedMotion ? undefined : { y: [0, 3, 0] }}
+          transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+          aria-hidden="true"
+        >
+          <ArrowDown className="h-3 w-3 text-[#F6B51E]" />
+        </motion.span>
+      </a>
     </section>
   );
 }

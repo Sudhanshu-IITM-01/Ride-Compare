@@ -57,7 +57,7 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
                     layoutId="rc-nav-hover"
                     aria-hidden="true"
                     transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                    className="absolute inset-0 rounded-[10px] bg-[var(--text-primary)]/[0.06]"
+                    className="absolute inset-0 rounded-[10px] bg-[#14161B]/5 dark:bg-white/10"
                   />
                 )}
                 <a

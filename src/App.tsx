@@ -18,6 +18,8 @@ import { SavingsBanner } from './components/SavingsBanner';
 import { SortFilterBar } from './components/SortFilterBar';
 import { ResultsList } from './components/ResultsList';
 import { Footer } from './components/Footer';
+import { BackToTop } from './components/BackToTop';
+import { SectionRail } from './components/SectionRail';
 
 interface ActiveSearch {
   id: number;
@@ -132,7 +134,22 @@ export function App() {
           onCompareClick={handleHeroCompare}
         />
 
-        <ScrollJourney>
+        <ScrollJourney
+          cityId={cityId}
+          pickup={pickup}
+          drop={drop}
+          onSelectCity={setCityId}
+          onApplyPreset={(presetPickup, presetDrop) => {
+            setPickup(presetPickup);
+            setDrop(presetDrop);
+          }}
+          onJumpToCalculator={() => {
+            calculatorRef.current?.scrollIntoView({
+              behavior: prefersReducedMotion ? 'auto' : 'smooth',
+              block: 'start',
+            });
+          }}
+        >
           {/* Interactive Fare Calculator */}
           <section
             ref={calculatorRef}
@@ -141,12 +158,14 @@ export function App() {
             className="mx-auto max-w-[820px] scroll-mt-28 px-4 pt-10 pb-10 sm:px-6 sm:pt-14 sm:pb-12"
           >
             <div className="mb-5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                Estimate your trip now
-              </h2>
-              <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                Enter your pickup and drop to rank all 9 rides by price or pickup ETA.
-              </p>
+              <div className="inline-block rounded-2xl bg-[var(--bg-page)] px-5 py-2">
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                  Estimate your trip now
+                </h2>
+                <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+                  Enter your pickup and drop to rank all 9 rides by price or pickup ETA.
+                </p>
+              </div>
             </div>
 
             <SearchForm
@@ -212,6 +231,8 @@ export function App() {
       </main>
 
       <Footer />
+      <SectionRail />
+      <BackToTop />
     </div>
   );
 }

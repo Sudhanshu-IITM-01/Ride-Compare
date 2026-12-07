@@ -1,51 +1,132 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AnimatePresence,
   motion,
   useMotionValue,
+  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
+  useVelocity,
 } from 'framer-motion';
+import {
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCw,
+} from 'lucide-react';
 import { CITIES } from '../lib/providers';
+import { CityAccordionShowcase } from './CityAccordionShowcase';
+import { StoryVisualStage } from './StoryVisualStage';
 
 interface ScrollJourneyProps {
+  cityId: string;
+  pickup: string;
+  drop: string;
+  onSelectCity: (cityId: string) => void;
+  onApplyPreset: (pickup: string, drop: string) => void;
+  onJumpToCalculator: () => void;
   children: ReactNode;
 }
 
 const WINDING_ROAD_PATH =
-  'M 400 18 C 400 95, 540 115, 540 195 C 540 285, 260 315, 260 415 C 260 515, 540 545, 540 635 C 540 725, 400 765, 400 845 L 400 982';
+  'M 432 18 C 432 95, 466 135, 444 215 C 422 295, 462 375, 434 455 C 406 535, 462 605, 430 675 C 406 730, 400 785, 400 845 L 400 982';
 
 const VIEWBOX_W = 800;
 const VIEWBOX_H = 1000;
 const VEHICLE_WIDTH = 72;
 const VEHICLE_HEIGHT = 48;
 
-const JOURNEY_STEPS = [
+const STORY_CHAPTERS = [
+  { id: 'how-it-works', short: '01 · Route' },
+  { id: 'providers', short: '02 · 6 Apps' },
+  { id: 'cities', short: '03 · 7 Cities' },
+  { id: 'story-handoff', short: '04 · Compare' },
+];
+
+const ROAD_MILESTONES = [
+  { label: '01', xPct: 54.5, yPct: 7.5, threshold: 0.04 },
+  { label: '02', xPct: 55.2, yPct: 24.5, threshold: 0.24 },
+  { label: '03', xPct: 53.8, yPct: 43.5, threshold: 0.44 },
+  { label: '04', xPct: 54.0, yPct: 63.5, threshold: 0.64 },
+];
+
+interface JourneyStep {
+  id: string;
+  numeral: string;
+  tag: string;
+  title: string;
+  description: string;
+  formulaTitle: string;
+  formulaBody: string;
+  highlights?: string[];
+  cities?: typeof CITIES;
+  isFinale?: boolean;
+}
+
+const MARQUEE_ITEMS = [
+  'UBER GO & PREMIER',
+  'OLA MINI & AUTO',
+  'RAPIDO BIKE & AUTO',
+  'NAMMA YATRI NO-SURGE',
+  'INDRIVE NEGOTIATED',
+  'BLUSMART FIXED EV',
+  '7 INDIAN METROS',
+  'DETERMINISTIC FORMULA',
+];
+
+const JOURNEY_STEPS: JourneyStep[] = [
   {
     id: 'how-it-works',
-    align: 'left' as const,
-    tag: 'Step 1 · One search',
-    title: 'Enter pickup & drop once',
+    numeral: '01',
+    tag: 'Chapter 01 · One search',
+    title: 'Enter pickup & drop once instead of checking 6 apps',
     description:
-      'Skip opening six separate ride apps. Type your origin and destination once to derive a deterministic route distance and commute time.',
+      'Skip hopping between Uber, Ola, Rapido, Namma Yatri, inDrive, and BluSmart. Enter your route once or pick a preset commute to calculate exact trip distance and time locally.',
+    formulaTitle: 'Route derivation formula',
+    formulaBody:
+      'deriveTrip(pickup, drop) normalizes strings, computes a deterministic hash seed, and derives 2.0–21.9 km distance plus realistic urban traffic duration.',
+    highlights: ['Zero login required', 'Instant deterministic route'],
   },
   {
     id: 'providers',
-    align: 'right' as const,
-    tag: 'Step 2 · 6 apps, 9 ride tiers',
-    title: 'Compare bikes, autos, and cabs side by side',
+    numeral: '02',
+    tag: 'Chapter 02 · 6 apps, 9 ride tiers',
+    title: 'Spot surge markups and zero-surge autos immediately',
     description:
-      'See Uber Go & Premier, Ola Mini & Auto, Rapido Bike & Auto, no-surge Namma Yatri Auto, negotiable inDrive Car, and fixed-rate BluSmart EV together.',
+      'Toggle Peak Rush on the right stage to watch fixed-rate autos and EVs beat surged cabs by over ₹100 on the same street.',
+    formulaTitle: 'Fare & surge calculation',
+    formulaBody:
+      'Fare = round5((baseFare + distanceKm * perKmRate + durationMin * perMinRate) * cityFactor * surge). Namma Yatri & BluSmart stay locked at 1.0×.',
+    highlights: ['Bike, Auto & Cab tiers', 'Peak-surge simulator'],
   },
   {
     id: 'cities',
-    align: 'left' as const,
-    tag: 'Step 3 · 7 Indian metros',
-    title: 'Tuned for local city pricing',
+    numeral: '03',
+    tag: 'Chapter 03 · 7 Indian metros',
+    title: 'Tuned for every city’s real multiplier',
     description:
-      'City multipliers adjust base fares for Bengaluru, Mumbai, Delhi NCR, Hyderabad, Chennai, Pune, and Kolkata without any external API dependency.',
+      'Local multipliers calibrate base fares from Kolkata (0.90×) to Mumbai (1.15×). Click any city to update both the Story Radar and Hero Phone live.',
+    formulaTitle: 'City multiplier table',
+    formulaBody:
+      'Mumbai 1.15× · Bengaluru 1.10× · Delhi NCR 1.05× · Hyderabad 1.00× · Chennai 0.95× · Pune 0.95× · Kolkata 0.90× — zero external API latency.',
     cities: CITIES,
+  },
+  {
+    id: 'story-handoff',
+    numeral: '04',
+    tag: 'Chapter 04 · Ready to ride',
+    title: 'Compare all 9 fares and jump straight to book',
+    description:
+      'Lock the cheapest option or fastest pickup ETA, then open the provider’s own app or scroll right back up the road anytime.',
+    formulaTitle: 'Provider redirect transparency',
+    formulaBody:
+      'RideCompare never scrapes private APIs or charges booking fees. Book buttons open m.uber.com, olacabs, rapido.bike, nammayatri.in, indrive.com, or blusmart.com directly.',
+    highlights: ['Lowest fare highlighted', 'Deep links to providers'],
+    isFinale: true,
   },
 ];
 
@@ -289,10 +370,30 @@ export function EditorialBikeIcon({ className }: { className?: string }) {
   );
 }
 
-export function ScrollJourney({ children }: ScrollJourneyProps) {
-  const prefersReducedMotion = useReducedMotion();
+export function ScrollJourney({
+  cityId,
+  pickup,
+  drop,
+  onSelectCity,
+  onApplyPreset,
+  onJumpToCalculator,
+  children,
+}: ScrollJourneyProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const pathContainerRef = useRef<HTMLDivElement | null>(null);
+  const storySectionRef = useRef<HTMLElement | null>(null);
   const roadPathRef = useRef<SVGPathElement | null>(null);
+  const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [goingUp, setGoingUp] = useState(false);
+  const [routePct, setRoutePct] = useState(0);
+  const [isPlayingStory, setIsPlayingStory] = useState(false);
+  const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
+
+  const toggleFlipCard = (idx: number) => {
+    setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
 
   const metricsRef = useRef({
     width: 800,
@@ -307,11 +408,105 @@ export function ScrollJourney({ children }: ScrollJourneyProps) {
     offset: ['start center', 'end center'],
   });
 
+  const { scrollYProgress: storyScrollProgress } = useScroll({
+    target: storySectionRef,
+    offset: ['start center', 'end center'],
+  });
+
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 220,
     damping: 32,
     mass: 0.4,
   });
+
+  const storyFill = useSpring(storyScrollProgress, {
+    stiffness: 240,
+    damping: 32,
+    mass: 0.35,
+  });
+
+  const trailPathLength = useTransform(smoothProgress, (p) =>
+    prefersReducedMotion ? 1 : p
+  );
+  const storyFillScale = useTransform(storyFill, (v) =>
+    prefersReducedMotion ? 1 : v
+  );
+
+  const scrollVelocity = useVelocity(smoothProgress);
+
+  useMotionValueEvent(scrollVelocity, 'change', (v) => {
+    if (v < -0.015) {
+      setGoingUp(true);
+    } else if (v > 0.015) {
+      setGoingUp(false);
+    }
+  });
+
+  useMotionValueEvent(smoothProgress, 'change', (p) => {
+    const pct = Math.min(100, Math.max(0, Math.round(p * 100)));
+    setRoutePct((prev) => (prev === pct ? prev : pct));
+    if (p <= 0.008) {
+      setGoingUp(false);
+    }
+  });
+
+  const jumpToChapter = useCallback(
+    (chapterIndex: number) => {
+      const clamped = Math.min(Math.max(chapterIndex, 0), JOURNEY_STEPS.length - 1);
+      setActiveChapter(clamped);
+      const targetEl = stepRefs.current[clamped];
+      targetEl?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    },
+    [prefersReducedMotion]
+  );
+
+  // Guided auto-play story tour timer
+  useEffect(() => {
+    if (!isPlayingStory || prefersReducedMotion) return;
+
+    const timer = window.setInterval(() => {
+      setActiveChapter((prev) => {
+        if (prev >= JOURNEY_STEPS.length - 1) {
+          setIsPlayingStory(false);
+          return prev;
+        }
+        const next = prev + 1;
+        stepRefs.current[next]?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+        return next;
+      });
+    }, 3400);
+
+    return () => window.clearInterval(timer);
+  }, [isPlayingStory, prefersReducedMotion]);
+
+  useEffect(() => {
+    const targets: { el: Element; idx: number }[] = [];
+    stepRefs.current.forEach((el, idx) => {
+      if (el) targets.push({ el, idx });
+    });
+    if (targets.length === 0) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const match = targets.find((t) => t.el === entry.target);
+            if (match) setActiveChapter(match.idx);
+          }
+        }
+      },
+      { rootMargin: '-32% 0px -42% 0px', threshold: 0.05 }
+    );
+
+    targets.forEach((t) => io.observe(t.el));
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const container = pathContainerRef.current;
@@ -343,7 +538,7 @@ export function ScrollJourney({ children }: ScrollJourneyProps) {
 
     if (!path || totalLength <= 0) {
       return {
-        x: 400 * scaleX - VEHICLE_WIDTH / 2,
+        x: 432 * scaleX - VEHICLE_WIDTH / 2,
         y: 18 * scaleY - VEHICLE_HEIGHT / 2,
         rotate: 90,
       };
@@ -379,13 +574,45 @@ export function ScrollJourney({ children }: ScrollJourneyProps) {
     computePose(Number(p)).rotate
   );
 
+  const togglePlayStory = () => {
+    if (isPlayingStory) {
+      setIsPlayingStory(false);
+      return;
+    }
+    if (activeChapter >= JOURNEY_STEPS.length - 1) {
+      jumpToChapter(0);
+    } else {
+      jumpToChapter(activeChapter);
+    }
+    setIsPlayingStory(true);
+  };
+
   return (
     <div className="relative overflow-x-clip bg-[var(--bg-page)]">
+      {/* Bold Provider Ticker Marquee */}
+      <div
+        aria-hidden="true"
+        className="overflow-hidden border-b border-[#2A2D36] bg-[#14161B] py-2.5 text-[11px] font-bold tracking-[0.2em] text-[#F8F5EE]"
+      >
+        <div className="rc-marquee-track">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="flex shrink-0 items-center">
+              {MARQUEE_ITEMS.map((item) => (
+                <span key={`${dup}-${item}`} className="flex items-center">
+                  <span className="px-4 whitespace-nowrap">{item}</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F6B51E]" />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div
         ref={pathContainerRef}
-        className="relative mx-auto max-w-[1040px]"
+        className="relative mx-auto max-w-[1080px]"
       >
-        {/* Full-height winding dashed road connecting hero -> journey -> calculator -> footer */}
+        {/* Full-height winding dashed road + yellow trail + milestones + turnaround bike */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
@@ -400,15 +627,44 @@ export function ScrollJourney({ children }: ScrollJourneyProps) {
               ref={roadPathRef}
               d={WINDING_ROAD_PATH}
               stroke="var(--text-primary)"
-              strokeOpacity="0.25"
+              strokeOpacity="0.22"
               strokeWidth="2.5"
               strokeDasharray="6 8"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
+            <motion.path
+              d={WINDING_ROAD_PATH}
+              stroke="#F6B51E"
+              strokeOpacity="0.92"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ pathLength: trailPathLength }}
+            />
           </svg>
 
-          {/* Scroll-linked 2-wheeler riding along the winding path using transform only */}
+          {/* Lit chapter waypoints along the central corridor */}
+          <div className="hidden md:block">
+            {ROAD_MILESTONES.map((ms) => {
+              const reached = routePct / 100 >= ms.threshold;
+              return (
+                <span
+                  key={ms.label}
+                  style={{ left: `${ms.xPct}%`, top: `${ms.yPct}%` }}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 grid h-6 w-6 place-items-center rounded-full border text-[10px] font-bold transition-all duration-300 ${
+                    reached
+                      ? 'border-[#14161B] bg-[#F6B51E] text-[#14161B] shadow-[0_0_0_5px_rgba(246,181,30,0.22)] scale-110'
+                      : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {ms.label}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Scroll-linked 2-wheeler riding along the road and turning around on scroll-up */}
           <motion.div
             style={{
               x,
@@ -419,57 +675,355 @@ export function ScrollJourney({ children }: ScrollJourneyProps) {
             }}
             className="absolute top-0 left-0 z-10 flex items-center justify-center will-change-transform"
           >
-            <EditorialBikeIcon />
+            <motion.div
+              animate={{ scaleX: goingUp && !prefersReducedMotion ? -1 : 1 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: 'spring', stiffness: 360, damping: 28 }
+              }
+            >
+              <EditorialBikeIcon />
+            </motion.div>
+            <AnimatePresence>
+              {goingUp && !prefersReducedMotion && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  style={{ rotate: -90 }}
+                  className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 rounded-full bg-[#14161B] px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap text-[#F6B51E] shadow-sm"
+                >
+                  <ArrowUp className="inline h-2.5 w-2.5" aria-hidden="true" />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </motion.div>
         </div>
 
-        {/* Journey sections positioned along the route */}
+        {/* Story Mode section: sticky clickable chapter bar + guided tour + spotlight cards + sticky visual */}
         <section
+          ref={storySectionRef}
           id="how-it-works"
-          aria-label="How RideCompare works"
-          className="relative z-10 scroll-mt-28 px-4 pt-14 pb-8 sm:px-8 sm:pt-20 sm:pb-12"
+          aria-label="RideCompare Story Mode"
+          className="relative z-10 scroll-mt-28 px-4 pt-10 pb-12 sm:px-8 sm:pt-14 sm:pb-16"
         >
-          <div className="space-y-12 sm:space-y-16">
-            {JOURNEY_STEPS.map((step) => (
-              <div
-                key={step.id}
-                id={step.id === 'cities' ? 'cities' : undefined}
-                className={`scroll-mt-28 flex ${
-                  step.align === 'right' ? 'justify-end' : 'justify-start'
-                }`}
-              >
-                <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-[0_18px_40px_-28px_rgba(60,45,20,0.35)]">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[#14161B]">
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-[#14161B]"
-                    />
-                    {step.tag}
-                  </span>
-                  <h2 className="font-display mt-3 text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-                    {step.title}
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {step.description}
-                  </p>
+          {/* Sticky Story Bar: Chapters + Prev/Play/Next + Direction Telemetry */}
+          <div className="sticky top-[82px] z-20 mx-auto mb-10 max-w-[820px]">
+            <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-glass)] p-2 backdrop-blur-xl shadow-[0_14px_34px_-20px_rgba(60,45,20,0.42)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Story chapters"
+                  className="grid flex-1 min-w-[240px] grid-cols-4 gap-1"
+                >
+                  {STORY_CHAPTERS.map((chap, idx) => {
+                    const isActive = activeChapter === idx;
+                    return (
+                      <button
+                        key={chap.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          setIsPlayingStory(false);
+                          jumpToChapter(idx);
+                        }}
+                        className={`relative rounded-xl px-2 py-2 text-center text-[11px] sm:text-xs font-semibold transition-colors ${
+                          isActive
+                            ? 'bg-[#14161B] text-white shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)]'
+                        }`}
+                      >
+                        <span className="truncate block">{chap.short}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-                  {step.cities && (
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {step.cities.map((city) => (
-                        <span
-                          key={city.id}
-                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] tabular-nums"
-                        >
-                          {city.name} · {city.factor.toFixed(2)}×
-                        </span>
-                      ))}
-                    </div>
+                {/* Tour playback + direction controls */}
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`hidden sm:inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold tabular-nums transition-colors ${
+                      goingUp
+                        ? 'bg-[#FDEFC8] text-[#14161B]'
+                        : 'bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {goingUp ? (
+                      <>
+                        <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                        Riding up
+                      </>
+                    ) : (
+                      <span>{routePct}% route</span>
+                    )}
+                  </span>
+
+                  <button
+                    type="button"
+                    aria-label="Previous chapter"
+                    disabled={activeChapter === 0}
+                    onClick={() => {
+                      setIsPlayingStory(false);
+                      jumpToChapter(activeChapter - 1);
+                    }}
+                    className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-35 hover:border-[#F6B51E] transition-colors"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+
+                  {!prefersReducedMotion && (
+                    <button
+                      type="button"
+                      onClick={togglePlayStory}
+                      aria-pressed={isPlayingStory}
+                      className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold transition-colors ${
+                        isPlayingStory
+                          ? 'bg-[#F6B51E] text-[#14161B]'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#F6B51E]'
+                      }`}
+                    >
+                      {isPlayingStory ? (
+                        <>
+                          <Pause className="h-3 w-3" aria-hidden="true" />
+                          Pause
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3 w-3" aria-hidden="true" />
+                          Play
+                        </>
+                      )}
+                    </button>
                   )}
+
+                  <button
+                    type="button"
+                    aria-label="Next chapter"
+                    disabled={activeChapter >= JOURNEY_STEPS.length - 1}
+                    onClick={() => {
+                      setIsPlayingStory(false);
+                      jumpToChapter(activeChapter + 1);
+                    }}
+                    className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] disabled:opacity-35 hover:border-[#F6B51E] transition-colors"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
-            ))}
+
+              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
+                <motion.div
+                  className="h-full origin-left rounded-full bg-[#F6B51E]"
+                  style={{
+                    scaleX: storyFillScale,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Two-column scrollytelling split: left spotlight chapters + right sticky interactive stage */}
+          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-12 md:gap-6">
+            <div className="space-y-8 md:col-span-6 md:space-y-24">
+              {JOURNEY_STEPS.map((step, idx) => {
+                const isSpotlight = activeChapter === idx;
+                const isFlipped = Boolean(flippedCards[idx]);
+                return (
+                  <div
+                    key={step.id}
+                    id={
+                      step.id === 'cities'
+                        ? 'cities'
+                        : step.id === 'providers'
+                          ? 'providers'
+                          : step.id === 'story-handoff'
+                            ? 'story-handoff'
+                            : undefined
+                    }
+                    ref={(el) => {
+                      stepRefs.current[idx] = el;
+                    }}
+                    onClick={() => {
+                      setIsPlayingStory(false);
+                      jumpToChapter(idx);
+                    }}
+                    className={`relative scroll-mt-[158px] cursor-pointer overflow-hidden rounded-2xl border p-5 sm:p-6 transition-all duration-300 ${
+                      isFlipped
+                        ? 'border-[#F6B51E] bg-[#14161B] text-[#F8F5EE] shadow-[0_24px_50px_-24px_rgba(20,22,27,0.65)]'
+                        : isSpotlight
+                          ? 'border-[#F6B51E] bg-[var(--bg-surface)] opacity-100 shadow-[0_24px_50px_-24px_rgba(246,181,30,0.4)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] opacity-60 hover:opacity-90 shadow-[0_14px_30px_-24px_rgba(60,45,20,0.3)] md:scale-[0.985]'
+                    }`}
+                  >
+                    {/* Subtle Giant Watermark Chapter Number */}
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none select-none font-display absolute right-4 top-2 text-5xl sm:text-6xl font-extrabold leading-none tracking-tight ${
+                        isFlipped
+                          ? 'text-[#F6B51E] opacity-15'
+                          : 'text-[var(--text-primary)] opacity-[0.07]'
+                      }`}
+                    >
+                      {step.numeral}
+                    </span>
+
+                    <div className="relative z-10 flex items-center justify-between gap-2 pr-12">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[#14161B]">
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSpotlight ? 'bg-[#F6B51E]' : 'bg-[#14161B]'
+                          }`}
+                        />
+                        {step.tag}
+                      </span>
+                      {isSpotlight && !isFlipped && (
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#C28508]">
+                          Active chapter
+                        </span>
+                      )}
+                    </div>
+
+                    {isFlipped ? (
+                      <div className="relative z-10 mt-3 space-y-2.5">
+                        <h2 className="font-display text-lg sm:text-xl font-bold text-[#F6B51E]">
+                          {step.formulaTitle}
+                        </h2>
+                        <p className="text-sm leading-relaxed text-[#E2E5EE]">
+                          {step.formulaBody}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="relative z-10">
+                        <h2 className="font-display mt-3 text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                          {step.title}
+                        </h2>
+                        <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                          {step.description}
+                        </p>
+
+                        {step.highlights && (
+                          <div className="mt-3.5 flex flex-wrap gap-1.5">
+                            {step.highlights.map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {step.cities && (
+                          <div className="mt-4 flex flex-wrap gap-1.5">
+                            {step.cities.map((city) => {
+                              const isCityActive = city.id === cityId;
+                              return (
+                                <button
+                                  key={city.id}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSelectCity(city.id);
+                                  }}
+                                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
+                                    isCityActive
+                                      ? 'border-[#14161B] bg-[#FDEFC8] text-[#14161B] font-semibold'
+                                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] hover:border-[#F6B51E]'
+                                  }`}
+                                >
+                                  {city.name} · {city.factor.toFixed(2)}×
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {step.isFinale && (
+                          <div className="mt-4">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setIsPlayingStory(false);
+                                onJumpToCalculator();
+                              }}
+                              className="rounded-xl bg-[#FFB238] px-4 py-2 text-xs font-bold text-[#14161B] hover:brightness-105 transition-[filter]"
+                            >
+                              Open fare estimator
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Card Flip Micro-interaction Toggle */}
+                    <div className="relative z-10 mt-4 flex items-center justify-between border-t border-black/10 pt-2.5 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFlipCard(idx);
+                        }}
+                        aria-pressed={isFlipped}
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors ${
+                          isFlipped
+                            ? 'text-[#F6B51E] hover:text-white'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <RotateCw className="h-3 w-3" aria-hidden="true" />
+                        {isFlipped ? 'Flip back to story' : 'Tap to flip · Under the hood'}
+                      </button>
+                    </div>
+
+                    {/* Mobile inline story stage */}
+                    <div className="mt-4 md:hidden">
+                      <StoryVisualStage
+                        chapterIndex={idx}
+                        cityId={cityId}
+                        pickup={pickup}
+                        drop={drop}
+                        onSelectCity={onSelectCity}
+                        onApplyPreset={onApplyPreset}
+                        onJumpToCalculator={onJumpToCalculator}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop sticky story stage synced to active chapter */}
+            <div className="hidden md:block md:col-span-5 md:col-start-8 md:sticky md:top-[162px]">
+              <StoryVisualStage
+                chapterIndex={activeChapter}
+                cityId={cityId}
+                pickup={pickup}
+                drop={drop}
+                onSelectCity={onSelectCity}
+                onApplyPreset={onApplyPreset}
+                onJumpToCalculator={onJumpToCalculator}
+              />
+            </div>
           </div>
         </section>
+
+        {/* 7-City Interactive Accordion Explorer Band */}
+        <div className="relative z-10">
+          <CityAccordionShowcase
+            cityId={cityId}
+            onSelectCityAndRoute={(nextCityId, nextPickup, nextDrop) => {
+              onSelectCity(nextCityId);
+              if (nextPickup || nextDrop) {
+                onApplyPreset(nextPickup, nextDrop);
+              }
+            }}
+          />
+        </div>
 
         {/* Fare calculator + ranked results area connected at the end of the route */}
         <div className="relative z-10">{children}</div>

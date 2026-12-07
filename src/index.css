@@ -233,10 +233,30 @@
   transform: translateY(0);
 }
 
+@keyframes rc-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.rc-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: rc-marquee 26s linear infinite;
+}
+
+.rc-marquee-track:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rc-cta-fill,
   .rc-cta-label,
-  .rc-splash-bike {
+  .rc-splash-bike,
+  .rc-marquee-track {
     animation: none !important;
     transition: none !important;
   }
