@@ -43,6 +43,7 @@ import {
   topUpWallet,
 } from './lib/rideStore';
 import { supabase } from './lib/supabaseClient';
+import NotFoundPage, { isNotFoundPath } from './components/ui/page-not-found';
 
 interface ActiveSearch {
   id: number;
@@ -56,6 +57,15 @@ interface ActiveSearch {
 export function App() {
   const prefersReducedMotion = useReducedMotion();
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+
+  useEffect(() => {
+    const syncPath = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', syncPath);
+    return () => window.removeEventListener('popstate', syncPath);
+  }, []);
 
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
@@ -227,6 +237,18 @@ export function App() {
       });
     });
   };
+
+  if (isNotFoundPath(pathname)) {
+    return (
+      <NotFoundPage
+        requestedPath={pathname}
+        onGoHome={() => {
+          window.history.pushState({}, '', '/');
+          setPathname('/');
+        }}
+      />
+    );
+  }
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[var(--bg-page)]">

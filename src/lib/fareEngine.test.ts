@@ -14,6 +14,7 @@ import {
   validateTopUpAmount,
   validateUpiId,
 } from './rideStore';
+import { isNotFoundPath } from '../components/ui/page-not-found';
 
 describe('fareEngine', () => {
   it('derives deterministic trip distance and duration in expected ranges', () => {
@@ -129,5 +130,12 @@ describe('fareEngine', () => {
     expect(generateBookingRef()).toMatch(/^RC-\d{4}-\d{4}$/);
     expect(generatePickupOtp()).toMatch(/^\d{4}$/);
     expect(generateTestPaymentRef('upi')).toMatch(/^pay_upi_[A-Z0-9]+$/);
+  });
+
+  it('flags unknown URL paths for the 404 NotFoundPage while keeping root routes', () => {
+    expect(isNotFoundPath('/')).toBe(false);
+    expect(isNotFoundPath('/index.html')).toBe(false);
+    expect(isNotFoundPath('/404')).toBe(true);
+    expect(isNotFoundPath('/some-missing-route/')).toBe(true);
   });
 });
