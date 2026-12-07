@@ -1,0 +1,251 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-page: #f4f0e8;
+  --bg-panel: #f8f5ee;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f8f5ee;
+  --bg-glass: rgba(248, 245, 238, 0.78);
+  --text-primary: #14161b;
+  --text-secondary: #6b6f77;
+  --border-subtle: rgba(20, 22, 27, 0.08);
+  --border-strong: rgba(20, 22, 27, 0.18);
+  --accent: #f6b51e;
+  --accent-text: #a16800;
+  --accent-bg: #14161b;
+  --accent-text-on-bg: #ffffff;
+  --accent-soft: #fdefc8;
+  --accent-border: rgba(246, 181, 30, 0.75);
+  --fastest-soft: rgba(16, 185, 129, 0.12);
+  --fastest-text: #047857;
+  --fastest-border: rgba(16, 185, 129, 0.35);
+  --map-block: #efe8dc;
+  --map-water: #dce5e9;
+  --map-park: #e1e6d3;
+  --map-road: #ffffff;
+  --app-block: #ece6da;
+  --app-water: #c3d9e4;
+  --app-park: #d7e4c4;
+  --card-shadow: 0 36px 72px -34px rgba(60, 45, 20, 0.34), 0 12px 28px -18px rgba(60, 45, 20, 0.22);
+  --rc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --bg-page: #0e111b;
+  --bg-panel: #121724;
+  --bg-surface: #161b29;
+  --bg-surface-elevated: #1c2232;
+  --bg-glass: rgba(22, 27, 41, 0.8);
+  --text-primary: #f2f5fc;
+  --text-secondary: #8c93a8;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --accent: #ffb238;
+  --accent-text: #ffb238;
+  --accent-bg: #ffb238;
+  --accent-text-on-bg: #0e111b;
+  --accent-soft: rgba(255, 178, 56, 0.13);
+  --accent-border: rgba(255, 178, 56, 0.48);
+  --fastest-soft: rgba(45, 212, 191, 0.13);
+  --fastest-text: #5eead4;
+  --fastest-border: rgba(45, 212, 191, 0.32);
+  --map-block: #192033;
+  --map-water: #152538;
+  --map-park: #162626;
+  --map-road: rgba(255, 255, 255, 0.12);
+  --app-block: #182032;
+  --app-water: #162a3d;
+  --app-park: #172b28;
+  --card-shadow: 0 36px 72px -34px rgba(0, 0, 0, 0.65);
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    scroll-padding-top: 96px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Sora', system-ui, -apple-system, sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-grain::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 0 0.22 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  content: '';
+  pointer-events: none;
+}
+
+@property --rc-reveal {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.rc-reveal {
+  --rc-origin: 50% 74%;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--rc-origin),
+    #000 calc(var(--rc-reveal) - 16%),
+    transparent var(--rc-reveal)
+  );
+  mask-image: radial-gradient(
+    circle at var(--rc-origin),
+    #000 calc(var(--rc-reveal) - 16%),
+    transparent var(--rc-reveal)
+  );
+}
+
+.map-mask {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 15%, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent 15%, #000 45%);
+}
+
+@media (min-width: 768px) {
+  .rc-reveal {
+    --rc-origin: 76% 50%;
+  }
+
+  .map-mask {
+    -webkit-mask-image: linear-gradient(100deg, rgba(0, 0, 0, 0.12) 18%, rgba(0, 0, 0, 0.38) 36%, #000 58%);
+    mask-image: linear-gradient(100deg, rgba(0, 0, 0, 0.12) 18%, rgba(0, 0, 0, 0.38) 36%, #000 58%);
+  }
+}
+
+/* Splash screen matching reference opening transition */
+.rc-splash {
+  background: radial-gradient(70% 45% at 50% 42%, rgba(255, 255, 255, 0.35), transparent 70%), var(--accent);
+  color: #14161b;
+}
+
+@media (max-width: 767px) {
+  .rc-splash {
+    display: none;
+  }
+}
+
+.rc-splash-road {
+  border-top: 2px dashed rgba(20, 22, 27, 0.35);
+}
+
+.rc-splash-bike {
+  animation: rc-drive 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both;
+}
+
+@keyframes rc-drive {
+  from {
+    left: 0;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+/* Rolling-fill CTA button (from reference, without arrow icon) */
+.rc-cta {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 14px;
+  padding-inline: 24px;
+  background: linear-gradient(180deg, #2a2d34 0%, #14161b 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 28px -14px rgba(20, 22, 27, 0.52);
+  transition:
+    color 0.4s var(--rc-ease),
+    box-shadow 0.3s var(--rc-ease),
+    transform 0.15s var(--rc-ease);
+}
+
+.rc-cta:hover {
+  color: #14161b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 18px 32px -14px rgba(246, 181, 30, 0.78);
+}
+
+.rc-cta:active {
+  transform: scale(0.98);
+}
+
+.rc-cta-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--accent);
+  clip-path: inset(100% 0 0 0 round 14px);
+  transition: clip-path 0.45s var(--rc-ease);
+}
+
+.rc-cta:hover .rc-cta-fill {
+  clip-path: inset(0 0 0 0 round 14px);
+}
+
+.rc-cta-label {
+  grid-area: 1 / 1;
+  transition: transform 0.4s var(--rc-ease);
+}
+
+.rc-cta-label-hover {
+  transform: translateY(120%);
+}
+
+.rc-cta:hover .rc-cta-label-rest {
+  transform: translateY(-120%);
+}
+
+.rc-cta:hover .rc-cta-label-hover {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-cta-fill,
+  .rc-cta-label,
+  .rc-splash-bike {
+    animation: none !important;
+    transition: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
