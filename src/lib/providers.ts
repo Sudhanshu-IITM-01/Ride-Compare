@@ -49,16 +49,17 @@ export interface CityOption {
   code: string;
   name: string;
   factor: number;
+  coords: string;
 }
 
 export const CITIES: CityOption[] = [
-  { id: 'mumbai', code: 'MUM', name: 'Mumbai', factor: 1.15 },
-  { id: 'delhi-ncr', code: 'DEL', name: 'Delhi NCR', factor: 1.05 },
-  { id: 'bengaluru', code: 'BLR', name: 'Bengaluru', factor: 1.10 },
-  { id: 'hyderabad', code: 'HYD', name: 'Hyderabad', factor: 1.00 },
-  { id: 'chennai', code: 'CHE', name: 'Chennai', factor: 0.95 },
-  { id: 'pune', code: 'PUN', name: 'Pune', factor: 0.95 },
-  { id: 'kolkata', code: 'KOL', name: 'Kolkata', factor: 0.90 },
+  { id: 'mumbai', code: 'MUM', name: 'Mumbai', factor: 1.15, coords: '19.0760° N · 72.8777° E' },
+  { id: 'delhi-ncr', code: 'DEL', name: 'Delhi NCR', factor: 1.05, coords: '28.6139° N · 77.2090° E' },
+  { id: 'bengaluru', code: 'BLR', name: 'Bengaluru', factor: 1.10, coords: '12.9716° N · 77.5946° E' },
+  { id: 'hyderabad', code: 'HYD', name: 'Hyderabad', factor: 1.00, coords: '17.3850° N · 78.4867° E' },
+  { id: 'chennai', code: 'CHE', name: 'Chennai', factor: 0.95, coords: '13.0827° N · 80.2707° E' },
+  { id: 'pune', code: 'PUN', name: 'Pune', factor: 0.95, coords: '18.5204° N · 73.8567° E' },
+  { id: 'kolkata', code: 'KOL', name: 'Kolkata', factor: 0.90, coords: '22.5726° N · 88.3639° E' },
 ];
 
 export const PROVIDERS: ProviderConfig[] = [

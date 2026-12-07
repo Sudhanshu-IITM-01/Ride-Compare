@@ -20,6 +20,7 @@ import { ResultsList } from './components/ResultsList';
 import { Footer } from './components/Footer';
 import { BackToTop } from './components/BackToTop';
 import { SectionRail } from './components/SectionRail';
+import { QuickDrawerTab } from './components/QuickDrawerTab';
 
 interface ActiveSearch {
   id: number;
@@ -130,6 +131,7 @@ export function App() {
           cityId={cityId}
           cityCode={selectedCity.code}
           cityFactor={selectedCity.factor}
+          cityCoords={selectedCity.coords}
           vehicleFilter={vehicleFilter}
           onCompareClick={handleHeroCompare}
         />
@@ -231,6 +233,16 @@ export function App() {
       </main>
 
       <Footer />
+      <QuickDrawerTab
+        cityId={cityId}
+        pickup={pickup}
+        drop={drop}
+        onSelectCity={setCityId}
+        onSwapLocations={() => {
+          setPickup(drop);
+          setDrop(pickup);
+        }}
+      />
       <SectionRail />
       <BackToTop />
     </div>

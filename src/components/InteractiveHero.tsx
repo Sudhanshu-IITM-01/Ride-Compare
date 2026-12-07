@@ -14,6 +14,7 @@ import {
   useMotionTemplate,
   useMotionValue,
   useReducedMotion,
+  useSpring,
 } from 'framer-motion';
 import {
   ArrowDown,
@@ -38,6 +39,7 @@ interface InteractiveHeroProps {
   cityId: string;
   cityCode: string;
   cityFactor: number;
+  cityCoords: string;
   vehicleFilter: VehicleFilter;
   onCompareClick: (suggestedPickup?: string, suggestedDrop?: string) => void;
 }
@@ -605,6 +607,7 @@ export function InteractiveHero({
   cityId,
   cityCode,
   cityFactor,
+  cityCoords,
   vehicleFilter,
   onCompareClick,
 }: InteractiveHeroProps) {
@@ -613,6 +616,15 @@ export function InteractiveHero({
     () => typeof window !== 'undefined' && window.innerWidth < 768
   );
   const [phoneTime, setPhoneTime] = useState(() => formatPhoneTime(new Date()));
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>(
+    []
+  );
+  const rippleSeqRef = useRef(0);
+
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const phoneTiltX = useSpring(rawTiltX, { stiffness: 180, damping: 24 });
+  const phoneTiltY = useSpring(rawTiltY, { stiffness: 180, damping: 24 });
 
   useEffect(() => {
     const updateClock = () => setPhoneTime(formatPhoneTime(new Date()));
@@ -932,21 +944,38 @@ export function InteractiveHero({
   const handleMapTap = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (!city || isOnCopyOrPhone(e.target, e.clientX, e.clientY)) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    setDropoff(city.nearestNode(e.clientX - rect.left, e.clientY - rect.top));
+    const tapX = e.clientX - rect.left;
+    const tapY = e.clientY - rect.top;
+    setDropoff(city.nearestNode(tapX, tapY));
     setHasCustomDrop(true);
+
+    if (!prefersReducedMotion) {
+      const id = ++rippleSeqRef.current;
+      setRipples((prev) => [...prev.slice(-3), { id, x: tapX, y: tapY }]);
+      window.setTimeout(() => {
+        setRipples((prev) => prev.filter((r) => r.id !== id));
+      }, 950);
+    }
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const cursorEl = cursorRef.current;
     if (!city || !cursorEl) return;
 
-    const free =
-      e.pointerType === 'mouse' &&
-      !isOnCopyOrPhone(e.target, e.clientX, e.clientY);
-
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
+
+    if (!prefersReducedMotion && rect.width > 0 && rect.height > 0) {
+      const nx = (px / rect.width - 0.5) * 2;
+      const ny = (py / rect.height - 0.5) * 2;
+      rawTiltX.set(-ny * 2.2);
+      rawTiltY.set(nx * 2.8);
+    }
+
+    const free =
+      e.pointerType === 'mouse' &&
+      !isOnCopyOrPhone(e.target, e.clientX, e.clientY);
 
     cursorEl.style.transform = `translate(${px}px, ${py}px)`;
     cursorEl.style.opacity = free ? '1' : '0';
@@ -960,6 +989,8 @@ export function InteractiveHero({
 
   const handlePointerLeave = () => {
     if (cursorRef.current) cursorRef.current.style.opacity = '0';
+    rawTiltX.set(0);
+    rawTiltY.set(0);
     setHoverDistrict(null);
   };
 
@@ -1048,13 +1079,29 @@ export function InteractiveHero({
         )}
       </AnimatePresence>
 
+      {/* Expanding marigold ripple rings on map tap */}
+      <AnimatePresence>
+        {ripples.map((r) => (
+          <motion.span
+            key={r.id}
+            aria-hidden="true"
+            style={{ left: r.x, top: r.y }}
+            initial={{ width: 14, height: 14, opacity: 0.75 }}
+            animate={{ width: 150, height: 150, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#F6B51E]"
+          />
+        ))}
+      </AnimatePresence>
+
       {/* Interactive map pointer crosshair + district tooltip */}
       <div
         ref={cursorRef}
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 z-10 opacity-0 transition-opacity duration-200 hidden md:block"
       >
-        <span className="absolute top-0 left-0 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--text-primary)]/45 bg-[var(--accent)]/15" />
+        <span className="absolute top-0 left-0 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#14161B]/45 bg-[#F6B51E]/25 dark:border-white/50" />
         <span className="absolute top-4 left-4 rounded-full bg-[#14161B] px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-white shadow-md">
           Check {hoverDistrict}
         </span>
@@ -1201,11 +1248,21 @@ export function InteractiveHero({
                         delay: phoneDropDelay,
                       }
                 }
+                style={
+                  prefersReducedMotion
+                    ? {
+                        background:
+                          'linear-gradient(150deg, #d8c9b1 0%, #8a7b67 22%, #3b352e 52%, #a8977c 100%)',
+                      }
+                    : {
+                        rotateX: phoneTiltX,
+                        rotateY: phoneTiltY,
+                        transformPerspective: 900,
+                        background:
+                          'linear-gradient(150deg, #d8c9b1 0%, #8a7b67 22%, #3b352e 52%, #a8977c 100%)',
+                      }
+                }
                 className="relative w-[clamp(220px,calc((100dvh-165px)*0.465),292px)] rounded-[40px] p-[6px] shadow-[0_50px_85px_-38px_rgba(60,45,20,0.48),0_20px_38px_-24px_rgba(60,45,20,0.4)]"
-                style={{
-                  background:
-                    'linear-gradient(150deg, #d8c9b1 0%, #8a7b67 22%, #3b352e 52%, #a8977c 100%)',
-                }}
               >
                 <div className="rounded-[38px] bg-[#0d0e10] p-[6px]">
                   <div
@@ -1455,6 +1512,14 @@ export function InteractiveHero({
           </div>
         </div>
       </div>
+
+      {/* Live active city GPS coordinates */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-3 right-6 z-10 hidden lg:inline-block rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[10px] font-semibold tracking-wider text-[var(--text-secondary)] tabular-nums"
+      >
+        {cityCode} · {cityCoords}
+      </span>
 
       {/* Subtle bottom SCROLL cue inviting into Story Mode */}
       <a
