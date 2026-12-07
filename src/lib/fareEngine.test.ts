@@ -7,6 +7,13 @@ import {
 } from './fareEngine';
 import { CITIES, PROVIDERS } from './providers';
 import { getPlaceSuggestions } from './cityPlaces';
+import {
+  generateBookingRef,
+  generatePickupOtp,
+  generateTestPaymentRef,
+  validateTopUpAmount,
+  validateUpiId,
+} from './rideStore';
 
 describe('fareEngine', () => {
   it('derives deterministic trip distance and duration in expected ranges', () => {
@@ -106,5 +113,21 @@ describe('fareEngine', () => {
     expect(CITIES.find((c) => c.id === 'hyderabad')?.code).toBe('HYD');
     expect(CITIES.find((c) => c.id === 'bengaluru')?.code).toBe('BLR');
     expect(new Set(CITIES.map((c) => c.code)).size).toBe(CITIES.length);
+  });
+
+  it('validates UPI IDs, wallet top-up bounds, and generates booking refs/OTPs', () => {
+    expect(validateUpiId('success@razorpay')).toBe(true);
+    expect(validateUpiId('rider.01@okaxis')).toBe(true);
+    expect(validateUpiId('invalidupi')).toBe(false);
+    expect(validateUpiId('a@b')).toBe(false);
+
+    expect(validateTopUpAmount(100)).toBe(true);
+    expect(validateTopUpAmount(5)).toBe(false);
+    expect(validateTopUpAmount(100.5)).toBe(false);
+    expect(validateTopUpAmount(20000)).toBe(false);
+
+    expect(generateBookingRef()).toMatch(/^RC-\d{4}-\d{4}$/);
+    expect(generatePickupOtp()).toMatch(/^\d{4}$/);
+    expect(generateTestPaymentRef('upi')).toMatch(/^pay_upi_[A-Z0-9]+$/);
   });
 });

@@ -21,6 +21,28 @@ import { Footer } from './components/Footer';
 import { BackToTop } from './components/BackToTop';
 import { SectionRail } from './components/SectionRail';
 import { QuickDrawerTab } from './components/QuickDrawerTab';
+import {
+  AccountTab,
+  AccountWalletModal,
+} from './components/AccountWalletModal';
+import {
+  CheckoutTarget,
+  PaymentCheckoutModal,
+} from './components/PaymentCheckoutModal';
+import {
+  createPaidBooking,
+  loadDashboardState,
+  PaymentMethod,
+  removeSavedTrip,
+  RiderDashboardState,
+  saveCommuteTrip,
+  SavedTripRecord,
+  signInRider,
+  signOutRider,
+  signUpRider,
+  topUpWallet,
+} from './lib/rideStore';
+import { supabase } from './lib/supabaseClient';
 
 interface ActiveSearch {
   id: number;
@@ -41,8 +63,38 @@ export function App() {
   const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('cheapest');
   const [activeSearch, setActiveSearch] = useState<ActiveSearch | null>(null);
+  const [dashboard, setDashboard] = useState<RiderDashboardState>({
+    profile: null,
+    savedTrips: [],
+    bookings: [],
+    transactions: [],
+  });
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountTab, setAccountTab] = useState<AccountTab>('wallet');
+  const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(
+    null
+  );
+
   const calculatorRef = useRef<HTMLElement | null>(null);
   const resultsRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void loadDashboardState().then((next) => {
+      if (mounted) setDashboard(next);
+    });
+    if (!supabase) return () => { mounted = false; };
+
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      void loadDashboardState().then((next) => {
+        if (mounted) setDashboard(next);
+      });
+    });
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -113,15 +165,88 @@ export function App() {
     return filterAndSortQuotes(activeSearch.allQuotes, vehicleFilter, sortMode);
   }, [activeSearch, vehicleFilter, sortMode]);
 
+  const isActiveTripSaved = useMemo(() => {
+    if (!activeSearch) return false;
+    return dashboard.savedTrips.some(
+      (t) =>
+        t.cityName === activeSearch.cityName &&
+        t.pickup.toLowerCase() === activeSearch.pickup.toLowerCase() &&
+        t.dropLocation.toLowerCase() === activeSearch.drop.toLowerCase()
+    );
+  }, [activeSearch, dashboard.savedTrips]);
+
+  const handleSaveActiveTrip = async () => {
+    if (!activeSearch) return;
+    if (!dashboard.profile) {
+      setAccountTab('saved');
+      setAccountOpen(true);
+      return;
+    }
+    const cheapest = filterAndSortQuotes(
+      activeSearch.allQuotes,
+      'all',
+      'cheapest'
+    )[0];
+    const next = await saveCommuteTrip({
+      cityId,
+      cityName: activeSearch.cityName,
+      pickup: activeSearch.pickup,
+      drop: activeSearch.drop,
+      distanceKm: activeSearch.trip.distanceKm,
+      cheapestProvider: cheapest?.name ?? 'Rapido Bike',
+      cheapestFare: cheapest?.fare ?? 65,
+    });
+    setDashboard(next);
+  };
+
+  const handleLoadSavedTrip = (saved: SavedTripRecord) => {
+    setCityId(saved.cityId);
+    setPickup(saved.pickup);
+    setDrop(saved.dropLocation);
+    setAccountOpen(false);
+    const cityObj = CITIES.find((c) => c.id === saved.cityId) ?? selectedCity;
+    const trip = deriveTrip(saved.pickup, saved.dropLocation);
+    const allQuotes = localFareEngine.estimateFares({
+      pickup: saved.pickup,
+      drop: saved.dropLocation,
+      cityFactor: cityObj.factor,
+      vehicleFilter: 'all',
+    });
+    setActiveSearch((prev) => ({
+      id: (prev?.id ?? 0) + 1,
+      pickup: saved.pickup,
+      drop: saved.dropLocation,
+      cityName: cityObj.name,
+      trip,
+      allQuotes,
+    }));
+    window.requestAnimationFrame(() => {
+      resultsRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+    });
+  };
+
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[var(--bg-page)]">
       <IntroSplash />
 
       <Header
         theme={theme}
+        walletBalance={dashboard.profile?.walletBalance ?? null}
+        userName={dashboard.profile?.fullName ?? null}
         onToggleTheme={() =>
           setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
         }
+        onOpenWallet={() => {
+          setAccountTab('wallet');
+          setAccountOpen(true);
+        }}
+        onOpenAccount={() => {
+          setAccountTab('bookings');
+          setAccountOpen(true);
+        }}
       />
 
       <main className="flex-1">
@@ -219,11 +344,22 @@ export function App() {
                     resultCount={displayedQuotes.length}
                     trip={activeSearch.trip}
                     cityName={activeSearch.cityName}
+                    isTripSaved={isActiveTripSaved}
+                    onSaveTrip={() => void handleSaveActiveTrip()}
                   />
 
                   <ResultsList
                     quotes={displayedQuotes}
                     searchId={activeSearch.id}
+                    onPayRide={(quote) =>
+                      setCheckoutTarget({
+                        kind: 'ride',
+                        quote,
+                        cityName: activeSearch.cityName,
+                        pickup: activeSearch.pickup,
+                        drop: activeSearch.drop,
+                      })
+                    }
                   />
                 </div>
               </motion.section>
@@ -245,6 +381,76 @@ export function App() {
       />
       <SectionRail />
       <BackToTop />
+
+      <AccountWalletModal
+        open={accountOpen}
+        activeTab={accountTab}
+        dashboard={dashboard}
+        onChangeTab={setAccountTab}
+        onClose={() => setAccountOpen(false)}
+        onStartTopup={(amountInr) => {
+          setAccountOpen(false);
+          setCheckoutTarget({ kind: 'topup', amountInr });
+        }}
+        onLoadSavedTrip={handleLoadSavedTrip}
+        onDeleteSavedTrip={async (id) => {
+          const next = await removeSavedTrip(id);
+          setDashboard(next);
+        }}
+        onSignIn={async (email, password) => {
+          const next = await signInRider(email, password);
+          setDashboard(next);
+        }}
+        onSignUp={async (email, password, fullName) => {
+          const res = await signUpRider(email, password, fullName);
+          setDashboard(res.state);
+          return { confirmationRequired: res.confirmationRequired };
+        }}
+        onSignOut={async () => {
+          const next = await signOutRider();
+          setDashboard(next);
+        }}
+      />
+
+      <PaymentCheckoutModal
+        target={checkoutTarget}
+        walletBalance={dashboard.profile?.walletBalance ?? 0}
+        userEmail={dashboard.profile?.email ?? 'demo@ridecompare.in'}
+        userName={dashboard.profile?.fullName ?? 'Rider'}
+        isSignedIn={Boolean(dashboard.profile)}
+        onOpenAuth={() => {
+          setAccountTab('wallet');
+          setAccountOpen(true);
+        }}
+        onClose={() => setCheckoutTarget(null)}
+        onConfirmRide={async ({
+          quote,
+          cityName,
+          pickup: ridePickup,
+          drop: rideDrop,
+          paymentMethod,
+          paymentRef,
+        }) => {
+          const res = await createPaidBooking({
+            quote,
+            cityName,
+            pickup: ridePickup,
+            drop: rideDrop,
+            paymentMethod,
+            paymentRef,
+          });
+          setDashboard(res.state);
+          return res.booking;
+        }}
+        onConfirmTopup={async (
+          amountInr: number,
+          method: PaymentMethod,
+          paymentRef: string
+        ) => {
+          const next = await topUpWallet(amountInr, method, paymentRef);
+          setDashboard(next);
+        }}
+      />
     </div>
   );
 }

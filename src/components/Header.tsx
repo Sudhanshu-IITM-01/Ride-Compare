@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun, User, Wallet } from 'lucide-react';
 
 interface HeaderProps {
   theme: 'dark' | 'light';
+  walletBalance: number | null;
+  userName: string | null;
   onToggleTheme: () => void;
+  onOpenWallet: () => void;
+  onOpenAccount: () => void;
 }
 
 const NAV_LINKS = [
@@ -14,7 +18,14 @@ const NAV_LINKS = [
   { label: 'Calculator', href: '#fare-calculator', active: false },
 ];
 
-export function Header({ theme, onToggleTheme }: HeaderProps) {
+export function Header({
+  theme,
+  walletBalance,
+  userName,
+  onToggleTheme,
+  onOpenWallet,
+  onOpenAccount,
+}: HeaderProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -84,6 +95,28 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
           </ul>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenWallet}
+              aria-label="Open wallet and balance"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F6B51E]/55 bg-[#FDEFC8] px-2.5 py-1.5 text-xs font-bold text-[#14161B] hover:brightness-95 transition-[filter] tabular-nums"
+            >
+              <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{walletBalance !== null ? `₹${walletBalance}` : 'Wallet'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              aria-label="Account, bookings and saved trips"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+            >
+              <User className="h-3.5 w-3.5 text-[#F6B51E]" aria-hidden="true" />
+              <span className="max-w-[78px] truncate">
+                {userName ? userName : 'Sign in'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={onToggleTheme}

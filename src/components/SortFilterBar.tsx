@@ -1,3 +1,4 @@
+import { Bookmark, Check } from 'lucide-react';
 import { SortMode, TripMetrics } from '../lib/fareEngine';
 
 interface SortFilterBarProps {
@@ -6,6 +7,8 @@ interface SortFilterBarProps {
   resultCount: number;
   trip: TripMetrics;
   cityName: string;
+  isTripSaved: boolean;
+  onSaveTrip: () => void;
 }
 
 export function SortFilterBar({
@@ -14,15 +17,42 @@ export function SortFilterBar({
   resultCount,
   trip,
   cityName,
+  isTripSaved,
+  onSaveTrip,
 }: SortFilterBarProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs sm:text-sm text-[var(--text-secondary)] tabular-nums">
-        <span className="font-semibold text-[var(--text-primary)]">
-          {resultCount} {resultCount === 1 ? 'ride' : 'rides'}
-        </span>{' '}
-        in {cityName} · {trip.distanceKm.toFixed(1)} km · ~{trip.durationMin} min
-      </p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <p className="text-xs sm:text-sm text-[var(--text-secondary)] tabular-nums">
+          <span className="font-semibold text-[var(--text-primary)]">
+            {resultCount} {resultCount === 1 ? 'ride' : 'rides'}
+          </span>{' '}
+          in {cityName} · {trip.distanceKm.toFixed(1)} km · ~{trip.durationMin} min
+        </p>
+
+        <button
+          type="button"
+          onClick={onSaveTrip}
+          disabled={isTripSaved}
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+            isTripSaved
+              ? 'border-[#F6B51E] bg-[#FDEFC8] text-[#14161B]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#F6B51E]'
+          }`}
+        >
+          {isTripSaved ? (
+            <>
+              <Check className="h-3 w-3" aria-hidden="true" />
+              Saved
+            </>
+          ) : (
+            <>
+              <Bookmark className="h-3 w-3" aria-hidden="true" />
+              Save trip
+            </>
+          )}
+        </button>
+      </div>
 
       <div
         role="group"

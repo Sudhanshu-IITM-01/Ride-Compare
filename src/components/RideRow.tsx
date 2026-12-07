@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { ExternalLink } from 'lucide-react';
+import { CreditCard, ExternalLink } from 'lucide-react';
 import { RideQuote } from '../lib/fareEngine';
 import { VehicleType } from '../lib/providers';
 import { useCountUp } from '../lib/useCountUp';
@@ -10,6 +10,7 @@ interface RideRowProps {
   isCheapest: boolean;
   isFastest: boolean;
   searchId: number;
+  onPayRide: (quote: RideQuote) => void;
 }
 
 const VEHICLE_LABELS: Record<VehicleType, string> = {
@@ -24,6 +25,7 @@ export function RideRow({
   isCheapest,
   isFastest,
   searchId,
+  onPayRide,
 }: RideRowProps) {
   const prefersReducedMotion = useReducedMotion();
   const displayedFare = useCountUp(quote.fare, searchId);
@@ -107,21 +109,32 @@ export function RideRow({
           </div>
         </div>
 
-        <a
-          href={quote.bookingUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Book ${quote.brand} on ${quote.brand}'s own app or website (opens in a new tab)`}
-          title={`Opens ${quote.brand}'s own site/app to complete booking`}
-          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap transition-[filter,border-color,background-color] ${
-            isCheapest
-              ? 'bg-[#FFB238] text-[#14161B] shadow-[0_10px_20px_-12px_rgba(246,181,30,0.75)] hover:brightness-105'
-              : 'border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] hover:border-[var(--text-primary)]/40 hover:bg-[var(--bg-surface)]'
-          }`}
-        >
-          <span>Book {quote.brand}</span>
-          <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
-        </a>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onPayRide(quote)}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#14161B] px-3 text-xs font-bold text-white whitespace-nowrap hover:bg-[#23262F] transition-colors"
+          >
+            <CreditCard className="h-3.5 w-3.5 text-[#F6B51E]" aria-hidden="true" />
+            <span>Pay ₹{quote.fare}</span>
+          </button>
+
+          <a
+            href={quote.bookingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Book ${quote.brand} on ${quote.brand}'s own app or website (opens in a new tab)`}
+            title={`Opens ${quote.brand}'s own site/app to complete booking`}
+            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap transition-[filter,border-color,background-color] ${
+              isCheapest
+                ? 'bg-[#FFB238] text-[#14161B] shadow-[0_10px_20px_-12px_rgba(246,181,30,0.75)] hover:brightness-105'
+                : 'border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] hover:border-[var(--text-primary)]/40 hover:bg-[var(--bg-surface)]'
+            }`}
+          >
+            <span>Book {quote.brand}</span>
+            <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </motion.li>
   );

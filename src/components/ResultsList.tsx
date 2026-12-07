@@ -5,9 +5,10 @@ import { RideRow } from './RideRow';
 interface ResultsListProps {
   quotes: RideQuote[];
   searchId: number;
+  onPayRide: (quote: RideQuote) => void;
 }
 
-export function ResultsList({ quotes, searchId }: ResultsListProps) {
+export function ResultsList({ quotes, searchId, onPayRide }: ResultsListProps) {
   const prefersReducedMotion = useReducedMotion();
 
   if (quotes.length === 0) {
@@ -63,6 +64,7 @@ export function ResultsList({ quotes, searchId }: ResultsListProps) {
             isCheapest={quote.id === cheapestId}
             isFastest={quote.id === fastestId}
             searchId={searchId}
+            onPayRide={onPayRide}
           />
         ))}
       </motion.ul>
